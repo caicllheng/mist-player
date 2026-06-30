@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mist Player - 3D 粒子音乐播放器</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.08);
+      --text: rgba(255,255,255,0.9);
+      --text-secondary: rgba(255,255,255,0.5);
+      --accent: #7c5cfc;
+      --accent-glow: rgba(124, 92, 252, 0.3);
+      --gradient: linear-gradient(135deg, #7c5cfc, #b366ff, #ff6b9d);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    /* ===== 粒子背景 ===== */
+    #particles-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ===== Navigation ===== */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      padding: 16px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      background: rgba(10,10,15,0.6);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      font-size: 20px;
+      font-weight: 700;
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .nav-links { display: flex; align-items: center; gap: 32px; }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+
+    .nav-download {
+      padding: 8px 20px;
+      background: var(--gradient);
+      border-radius: 8px;
+      color: white !important;
+      font-weight: 600 !important;
+      transition: transform 0.2s, box-shadow 0.2s !important;
+    }
+    .nav-download:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px var(--accent-glow);
+    }
+
+    /* ===== Hero ===== */
+    .hero {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 24px;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      background: rgba(124,92,252,0.1);
+      border: 1px solid rgba(124,92,252,0.2);
+      border-radius: 20px;
+      font-size: 13px;
+      color: var(--accent);
+      margin-bottom: 32px;
+    }
+
+    .hero h1 {
+      font-size: clamp(48px, 8vw, 88px);
+      font-weight: 800;
+      line-height: 1.05;
+      margin-bottom: 24px;
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero p {
+      font-size: clamp(16px, 2vw, 20px);
+      color: var(--text-secondary);
+      max-width: 600px;
+      margin-bottom: 48px;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      padding: 14px 36px;
+      background: var(--gradient);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px var(--accent-glow);
+    }
+
+    .btn-secondary {
+      padding: 14px 36px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .btn-secondary:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.15);
+    }
+
+    .hero-scroll {
+      position: absolute;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: var(--text-tertiary);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .hero-scroll svg {
+      animation: bounce 2s ease-in-out infinite;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(6px); }
+    }
+
+    /* ===== Sections ===== */
+    section {
+      position: relative;
+      z-index: 1;
+      padding: 100px 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .section-desc {
+      color: var(--text-secondary);
+      font-size: 16px;
+      max-width: 600px;
+      margin-bottom: 48px;
+    }
+
+    /* ===== Features ===== */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      transition: all 0.3s ease;
+    }
+    .feature-card:hover {
+      border-color: rgba(124,92,252,0.2);
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+    }
+
+    .feature-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(124,92,252,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      color: var(--accent);
+    }
+
+    .feature-card h3 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .feature-card p {
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    /* ===== Modes ===== */
+    .modes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+    }
+
+    .mode-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px 32px;
+      text-align: center;
+      transition: all 0.3s;
+    }
+    .mode-card:hover {
+      border-color: rgba(124,92,252,0.2);
+      transform: translateY(-4px);
+    }
+
+    .mode-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+
+    .mode-card h3 { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+    .mode-card p { color: var(--text-secondary); font-size: 14px; }
+
+    /* ===== Visuals ===== */
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .showcase-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .showcase-item .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 12px;
+    }
+
+    /* ===== Download ===== */
+    #download {
+      text-align: center;
+    }
+
+    .download-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 60px 40px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .download-card h3 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .download-card p {
+      color: var(--text-secondary);
+      margin-bottom: 32px;
+    }
+
+    .download-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .download-note {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* ===== Footer ===== */
+    footer {
+      position: relative;
+      z-index: 1;
+      border-top: 1px solid var(--border);
+      padding: 40px 24px;
+      text-align: center;
+    }
+
+    footer p {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 768px) {
+      nav { padding: 12px 20px; }
+      .nav-links { gap: 20px; }
+      .nav-links a { font-size: 13px; }
+      .hero h1 { font-size: 36px; }
+      .btn-primary, .btn-secondary { padding: 12px 28px; font-size: 14px; }
+      section { padding: 60px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D 粒子背景（纯 CSS + JS 模拟） -->
+  <canvas id="particles-canvas"></canvas>
+
+  <!-- 导航 -->
+  <nav>
+    <span class="nav-logo">✦ Mist Player</span>
+    <div class="nav-links">
+      <a href="#features">特性</a>
+      <a href="#modes">模式</a>
+      <a href="#visuals">视觉</a>
+      <a href="#download" class="nav-download">免费下载</a>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-badge">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      开源免费 · 本地播放
+    </div>
+    <h1>Mist Music Player</h1>
+    <p>3D 粒子可视化 · 歌词 3D 运镜 · 网易云同步<br>沉浸式音乐体验，你的私人音乐空间</p>
+    <div class="hero-actions">
+      <a href="#download" class="btn-primary">免费下载</a>
+      <a href="#features" class="btn-secondary">了解详情</a>
+    </div>
+    <div class="hero-scroll">
+      <span>向下滚动</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 13l5 5 5-5"/><path d="M7 6l5 5 5-5"/></svg>
+    </div>
+  </section>
+
+  <!-- 特性 -->
+  <section id="features">
+    <div class="section-label">✦ Features</div>
+    <h2 class="section-title">为什么选择 Mist Player？</h2>
+    <p class="section-desc">不只是音乐播放器，更是视听盛宴。</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 10 5"/><path d="M12 22a15 15 0 0 0 10-5"/></svg>
+        </div>
+        <h3>3D 粒子可视化</h3>
+        <p>6000 个动态粒子实时响应音乐节奏。低频脉冲、中频波动、高频震颤，每一拍都看得见。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+        </div>
+        <h3>歌词 3D 运镜</h3>
+        <p>逐字高亮 + 3D 空间运镜。每句歌词在三维空间浮动旋转，鼠标控制镜头视角。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="M7 12h10"/><path d="M12 7v10"/></svg>
+        </div>
+        <h3>网易云同步</h3>
+        <p>扫码登录，自动同步歌单。浏览器弹窗登录，无需担心账号安全。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        </div>
+        <h3>动感模式</h3>
+        <p>为重低音音乐优化。歌词颜色循环变色、3D 电影运镜、粒子爆发聚集，沉浸感拉满。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </div>
+        <h3>本地音乐</h3>
+        <p>支持 MP3 / FLAC / WAV / OGG / AAC 等主流格式。无需联网，本地播放。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <h3>沉浸体验</h3>
+        <p>沉浸模式隐藏所有控件，只留歌词与粒子。右键退出，画面自动旋转，纯粹享受。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 模式 -->
+  <section id="modes">
+    <div class="section-label">✦ Modes</div>
+    <h2 class="section-title">三种模式，三种心境</h2>
+    <p class="section-desc">点击切换，适应不同听歌场景。</p>
+    <div class="modes-grid">
+      <div class="mode-card">
+        <div class="mode-icon" style="background:rgba(255,255,255,0.05); color:rgba(255,255,255,0.6);">◻</div>
+        <h3>标准模式</h3>
+        <p>完整的播放控制栏 + 3D 粒子 + 歌词同步。日常听歌首选。</p>
+      </div>
+      <div class="mode-card">
+        <div class="mode-icon" style="background:rgba(124,92,252,0.1);color:var(--accent);">◇</div>
+        <h3>沉浸模式</h3>
+        <p>隐藏所有按钮，画面自动旋转。右键退出，纯粹的音乐空间。</p>
+      </div>
+      <div class="mode-card">
+        <div class="mode-icon" style="background:rgba(255,107,157,0.1);color:#ff6b9d;">◆</div>
+        <h3>动感模式</h3>
+        <p>歌词 3D 运镜 + 彩虹变色 + 节拍爆发。为 Phonk / EDM 而生！</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 视觉 -->
+  <section id="visuals">
+    <div class="section-label">✦ Visuals</div>
+    <h2 class="section-title">视觉亮点</h2>
+    <p class="section-desc">每一个像素都为音乐服务。</p>
+    <div class="showcase-grid">
+      <div class="showcase-item">
+        <div style="font-size:40px;margin-bottom:8px;">🎨</div>
+        <strong>封面取色</strong>
+        <div class="label">背景自动适配专辑封面主色调</div>
+      </div>
+      <div class="showcase-item">
+        <div style="font-size:40px;margin-bottom:8px;">🎬</div>
+        <strong>3D 电影运镜</strong>
+        <div class="label">鼠标拖动 360° 旋转视角</div>
+      </div>
+      <div class="showcase-item">
+        <div style="font-size:40px;margin-bottom:8px;">✨</div>
+        <strong>节拍闪烁</strong>
+        <div class="label">粒子颜色亮度随鼓点跳动</div>
+      </div>
+      <div class="showcase-item">
+        <div style="font-size:40px;margin-bottom:8px;">🎤</div>
+        <strong>逐词高亮</strong>
+        <div class="label">每个字唱到即发光，3D 层叠</div>
+      </div>
+      <div class="showcase-item">
+        <div style="font-size:40px;margin-bottom:8px;">🌈</div>
+        <strong>彩虹歌词</strong>
+        <div class="label">动感模式下歌词颜色循环变幻</div>
+      </div>
+      <div class="showcase-item">
+        <div style="font-size:40px;margin-bottom:8px;">🌀</div>
+        <strong>粒子聚集</strong>
+        <div class="label">左键长按粒子汇拢，松开扩散</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download -->
+  <section id="download">
+    <div class="section-label">✦ Download</div>
+    <h2 class="section-title">免费下载</h2>
+    <p class="section-desc">Windows 便携版，解压即用，无需安装。</p>
+    <div class="download-card">
+      <h3>☁️ Mist Player</h3>
+      <p>当前版本：1.0 · 约 600MB</p>
+      <div class="download-actions">
+        <a href="#" class="btn-primary" style="width:100%;text-align:center;font-size:18px;padding:16px;">
+          📥 下载 Mist Player
+        </a>
+        <p class="download-note">⚠️ 下载后解压，双击 <strong>MistPlayer.vbs</strong> 即可运行</p>
+        <p class="download-note">
+          ✅ 完全免费 · 无需注册 · 无广告 · 开源<br>
+          网易云登录需要使用您的个人账号
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <p>✦ Mist Music Player · 开源免费 · 音乐本该如此</p>
+    <p style="margin-top:8px;">
+      Built with Electron · React · Three.js · ♥
+    </p>
+  </footer>
+
+  <script>
+    // ===== 粒子背景 =====
+    const canvas = document.getElementById('particles-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    class Particle {
+      constructor() {
+        this.reset();
+      }
+      reset() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.size = Math.random() * 2 + 0.5;
+        this.speedX = (Math.random() - 0.5) * 0.3;
+        this.speedY = (Math.random() - 0.5) * 0.3;
+        this.opacity = Math.random() * 0.5 + 0.1;
+        this.hue = Math.random() * 60 + 240;
+      }
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+        if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
+      }
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${this.hue}, 60%, 70%, ${this.opacity})`;
+        ctx.fill();
+      }
+    }
+
+    for (let i = 0; i < 150; i++) particles.push(new Particle());
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const p of particles) {
+        p.update();
+        p.draw();
+      }
+      // 连线
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 150) {
+            ctx.beginPath();
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.strokeStyle = `hsla(260, 60%, 70%, ${0.06 * (1 - dist / 150)})`;
+            ctx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+
+    // ===== 滚动动画 =====
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.style.opacity = '1';
+          entry.target.style.transform = 'translateY(0)';
+        }
+      });
+    });
+
+    document.querySelectorAll('.feature-card, .mode-card, .showcase-item').forEach(el => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(20px)';
+      el.style.transition = 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)';
+      observer.observe(el);
+    });
+  </script>
+</body>
+</html>
